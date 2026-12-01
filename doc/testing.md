@@ -71,7 +71,7 @@ python3 scripts/ci_benchmark.py --base origin/main --head HEAD
 
 ## Mutation testing
 
-[gomagi](https://github.com/nao1215/gomagi) changes one comparison, bound, arithmetic or logical operator at a time and runs the tests that reach it; a mutant no test notices is a line the tests execute without checking. The `Mutation` workflow (`.github/workflows/mutation.yml`) mutates the whole package on every pull request and once a week. The programs under `example/` are left out.
+[gomagi](https://github.com/nao1215/gomagi) changes one comparison, bound, arithmetic or logical operator at a time and runs the tests that reach it; a mutant no test notices is a line the tests execute without checking. The `Mutation` workflow (`.github/workflows/mutation.yml`) mutates the whole package on every pull request that changes Go sources, `go.mod` or `go.sum`, and once a week. The programs under `example/` are left out.
 
 ```sh
 go install github.com/nao1215/gomagi/cmd/gomagi@latest
