@@ -66,25 +66,23 @@ python3 scripts/ci_benchmark.py --base origin/main --head HEAD
 - Coverage: octocov fails a pull request that lowers coverage or leaves it under 99%. `example/` and `terminal.go`, which needs a real terminal, are left out.
 - Unit tests on Linux, macOS, and Windows with the go.mod floor and the newest Go, as `GOARCH=386`, and under the race detector on Linux.
 - Each fuzz target for 15 seconds.
-- Mutation testing of the changed lines, which `.gremlins.yaml` fails at or below 90% efficacy.
+- Mutation testing of the whole package, which fails below a score of 90%.
 - The benchmark comparison above.
 
 ## Mutation testing
 
-[gremlins](https://github.com/go-gremlins/gremlins) v0.6.0 changes one comparison, bound or arithmetic operator at a time and runs the package's tests; a mutant no test notices is a line the tests execute without checking. The `Mutation` workflow (`.github/workflows/mutation.yml`) mutates the lines a pull request changes, and the whole package once a week. The programs under `example/` are left out.
+[gomagi](https://github.com/nao1215/gomagi) changes one comparison, bound, arithmetic or logical operator at a time and runs the tests that reach it; a mutant no test notices is a line the tests execute without checking. The `Mutation` workflow (`.github/workflows/mutation.yml`) mutates the whole package on every pull request and once a week. The programs under `example/` are left out.
 
 ```sh
-gremlins unleash --workers 4 --timeout-coefficient 10 --exclude-files / .
-git config diff.context 0; git config diff.interHunkContext 0   # one hunk per edit, so --diff sees every changed line
-gremlins unleash --diff origin/main --workers 4 --exclude-files / .
+go install github.com/nao1215/gomagi/cmd/gomagi@latest
+gomagi run .
+gomagi run --diff origin/main .   # only the lines changed since origin/main
 ```
 
-Efficacy (killed / (killed + lived)) with `--workers 3 --timeout-coefficient 10` and `GOFLAGS=-count=1`. A timed-out mutant is one whose tests no longer finish, counted apart from both:
+Score (killed / (killed + lived)) with `--workers 4` on a 32-CPU machine. A timed-out mutant is one whose tests no longer finish, counted apart from both:
 
-| Measured | Killed | Lived | Not covered | Timed out | Efficacy |
+| Measured | Killed | Lived | Not covered | Timed out | Score |
 |---|---|---|---|---|---|
-| 2026-11-19, first full run | 722 | 89 | 35 | 4 | 89.03% |
-| 2026-11-27, after the fault injection tests | 671 | 118 | 27 | 11 | 85.04% |
-| 2026-11-27, after the survivor tests (`--workers 4`) | 730 | 64 | 27 | 12 | 91.94% |
+| 2026-12-01, gomagi, 2m10s | 779 | 79 | 25 | 5 | 90.79% |
 
-The second run has fewer mutants because unreachable guards were removed, and fewer not covered because the new tests reach most of the rest. The third run adds tests for the boundaries of the reverse search block, the completion menu's scrolling, highlight spans at line breaks, paste redraws and cursor moves of zero, and drops a clamp in `viewportTop` that every path repeated. The weekly run fails below 91%, and a pull request's changed lines below 90% (`.gremlins.yaml`). Most of the 64 survivors are equivalent: a bound compared with `<=` instead of `<` where both sides give the same slice or the same value (`TextBeforeCursor` for a cursor at the end, `trim` for a history of exactly MaxEntries, a zero-width rune in the layout walk, a width of zero that falls back either way), counters whose direction does not matter (`watchNext`), and error branches of terminal setup and restore that only write a warning to stderr.
+gremlins v0.6.0 ran before gomagi and measured 91.94% efficacy on 2026-11-27; gomagi also inverts `&&` and `||`, `break` and `continue`, and assignments, which gremlins left out, so the two scores are not comparable. The workflow fails below 90%. Most of the survivors are equivalent: a bound compared with `<=` instead of `<` where both sides give the same slice or the same value (`TextBeforeCursor` for a cursor at the end, `trim` for a history of exactly MaxEntries, a zero-width rune in the layout walk, a width of zero that falls back either way), counters whose direction does not matter (`watchNext`), and error branches of terminal setup and restore that only write a warning to stderr.
