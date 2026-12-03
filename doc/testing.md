@@ -76,12 +76,12 @@ python3 scripts/ci_benchmark.py --base origin/main --head HEAD
 
 ## Mutation testing
 
-[gomagi](https://github.com/nao1215/gomagi) changes one comparison, bound, arithmetic or logical operator at a time and runs the tests that reach it; a mutant no test notices is a line the tests execute without checking. The `Mutation` workflow (`.github/workflows/mutation.yml`) mutates the whole package on every pull request that changes Go sources, `go.mod` or `go.sum`, and once a week. The programs under `example/` are left out.
+[gomagi](https://github.com/nao1215/gomagi) changes one comparison, bound, arithmetic or logical operator at a time and runs the tests that reach it; a mutant no test notices is a line the tests execute without checking. The `Mutation` workflow (`.github/workflows/mutation.yml`) mutates the whole package on every pull request that changes Go sources, `go.mod` or `go.sum`, and once a week. The programs under `example/` and `terminal.go`, which opens the real terminal and is reached only from a child process on a pseudo-terminal, are left out.
 
 ```sh
 go install github.com/nao1215/gomagi/cmd/gomagi@latest
-gomagi run .
-gomagi run --diff origin/main .   # only the lines changed since origin/main
+gomagi run --exclude '^terminal\.go$' .
+gomagi run --exclude '^terminal\.go$' --diff origin/main .   # only the lines changed since origin/main
 ```
 
 Score (killed / (killed + lived)) with `--workers 4` on a 32-CPU machine. A timed-out mutant is one whose tests no longer finish, counted apart from both:

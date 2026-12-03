@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - atago specs in `e2e/atago` run a small program built on the prompt in a real terminal on Linux, macOS, and Windows, and check what Enter does with a trailing backslash with and without the new option.
-- Mutation testing runs gomagi instead of gremlins, on the whole package of every pull request that changes Go sources or module files rather than only the lines it changes, and fails below 90%.
+- Mutation testing runs gomagi instead of gremlins, on the whole package of every pull request that changes Go sources or module files rather than only the lines it changes, and fails below 90%. `terminal.go`, which only a real terminal runs, is left out, as it is from coverage.
 - Tests check the boundaries mutation testing found unchecked (reverse search rows and keys, menu scrolling, highlight spans at line breaks, paste redraws, cursor moves of zero), which raises the package's efficacy from 85% to 92%.
 
 ## [0.3.3] - 2026-11-27
