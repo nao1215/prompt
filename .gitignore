@@ -39,6 +39,9 @@ history
 multiline
 shell
 
+# The program `make test-e2e` builds for the atago specs.
+/e2e/bin/
+
 # Shrunk failing inputs written by rapid; the Property workflow uploads them.
 testdata/rapid/
 
