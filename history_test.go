@@ -1037,6 +1037,26 @@ func TestExpandHistoryPath(t *testing.T) {
 			t.Errorf("Expected %q, got %q", expected, result)
 		}
 	})
+
+	// A relative path is made absolute against the working directory, and a
+	// working directory that has been removed has no path to give.
+	t.Run("RelativePathWithoutAWorkingDirectory", func(t *testing.T) {
+		dir := filepath.Join(t.TempDir(), "gone")
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		t.Chdir(dir)
+		if err := os.Remove(dir); err != nil {
+			t.Skipf("this system does not remove the working directory: %v", err)
+		}
+		if _, err := filepath.Abs("x"); err == nil {
+			t.Skip("this system still reports a path for the removed working directory")
+		}
+
+		if _, err := expandHistoryPath("./.history"); err == nil {
+			t.Error("expandHistoryPath() succeeded without a working directory")
+		}
+	})
 }
 
 func TestNewHistoryManagerPathExpansion(t *testing.T) {
