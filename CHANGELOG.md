@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-04
+
 ### Added
 
 - `WithoutLineContinuation` stops a backslash at the end of a line from continuing it. Enter then submits, or in multiline mode does what the `WithIsComplete` predicate says, and the backslash stays in the entry, so a Windows path such as `dir C:\` can be submitted as typed. Without the option nothing changes ([#232](https://github.com/nao1215/prompt/issues/232)).
