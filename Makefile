@@ -1,4 +1,4 @@
-.PHONY: test clean vet fmt chkfmt lint tools build install examples demo
+.PHONY: test test-e2e clean vet fmt chkfmt lint tools build install examples demo
 
 APP         = prompt
 VERSION     = $(shell git describe --tags --abbrev=0 2>/dev/null || echo "v0.1.0")
@@ -18,11 +18,15 @@ GO_PKGROOT  = ./...
 GO_PACKAGES = $(shell $(GO_LIST) $(GO_PKGROOT))
 
 clean: ## Clean project
-	-rm -rf $(APP) cover.* examples/*/$(APP)
+	-rm -rf $(APP) cover.* examples/*/$(APP) e2e/bin
 
 test: ## Start test
 	env GOOS=$(GOOS) $(GO_TEST) -race -cover $(GO_PKGROOT) -coverpkg=./... -coverprofile=cover.out
 	$(GO_TOOL) cover -html=cover.out -o cover.html
+
+test-e2e: ## Run the atago specs in e2e/atago against a real terminal (needs atago)
+	$(GO_BUILD) -o e2e/bin/prompt-echo ./e2e/echo
+	PATH="$(CURDIR)/e2e/bin:$$PATH" atago run e2e/atago
 
 demo: ## Record the README animation (needs vhs, ttyd and ffmpeg)
 	vhs example/demo/demo.tape

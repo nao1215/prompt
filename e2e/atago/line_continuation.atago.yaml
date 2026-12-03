@@ -1,0 +1,84 @@
+# What Enter does with a backslash at the end of a line, checked in a real
+# terminal. prompt-echo (e2e/echo) prints every entry Run returns as
+# "entry=[...]", with a line break written as "|".
+#
+# By default a line ending in an odd number of backslashes is continued, and
+# the last backslash is taken out of the entry. With WithoutLineContinuation a
+# backslash is data, so a Windows path like C:\ is submitted as typed.
+#
+# Authoring rules, the same as sqly's pty specs:
+#   * Send the text and its CR in one write ("...\r"). A CR (0x0d) is the Return
+#     key a raw-mode line editor waits for; a bare "\n" is not.
+#   * Quit with EOF (send: "") once the prompt has drawn again.
+#   * expect: is a Go regexp, so "[" and "\" are escaped there. The final
+#     stdout assert is a plain substring.
+version: "1"
+
+suite:
+  name: prompt line continuation (pty)
+
+scenarios:
+  - name: by default a trailing backslash continues the line
+    steps:
+      - pty:
+          command: prompt-echo
+          rows: 24
+          cols: 120
+          timeout: 30s
+          session:
+            - expect: "> "
+            - send: "dir C:\\\r"
+            # Nothing was submitted: the next line is still the same entry.
+            - send: "x\r"
+            - expect: 'entry=\[dir C:\|x\]'
+            - expect: "> "
+            - send: "" # EOF ends the program
+      - assert:
+          exit_code: 0
+          stdout:
+            contains: "entry=[dir C:|x]"
+            not_contains: "entry=[dir C:\\]"
+
+  - name: WithoutLineContinuation submits C:\ as typed
+    steps:
+      - pty:
+          command: prompt-echo -no-continuation
+          rows: 24
+          cols: 120
+          timeout: 30s
+          session:
+            - expect: "> "
+            - send: "dir C:\\\r"
+            - expect: 'entry=\[dir C:\\\]'
+            - expect: "> " # the next Run has drawn its prompt
+            - send: "cd D:\\work\\\r"
+            - expect: 'entry=\[cd D:\\work\\\]'
+            - expect: "> "
+            - send: "" # EOF ends the program
+      - assert:
+          exit_code: 0
+          stdout:
+            contains:
+              - "entry=[dir C:\\]"
+              - "entry=[cd D:\\work\\]"
+
+  - name: WithoutLineContinuation leaves a multiline entry to its predicate
+    steps:
+      - pty:
+          command: prompt-echo -no-continuation -multiline
+          rows: 24
+          cols: 120
+          timeout: 30s
+          session:
+            - expect: "> "
+            # The predicate waits for a ";", so Enter opens a line and the
+            # backslash stays where it was typed.
+            - send: "dir C:\\\r"
+            - send: ";\r"
+            - expect: 'entry=\[dir C:\\\|;\]'
+            - expect: "> "
+            - send: "" # EOF ends the program
+      - assert:
+          exit_code: 0
+          stdout:
+            contains: "entry=[dir C:\\|;]"

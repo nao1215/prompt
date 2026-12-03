@@ -3,6 +3,7 @@ package prompt
 import (
 	"context"
 	"io"
+	"strings"
 	"testing"
 )
 
@@ -545,7 +546,8 @@ func TestWordBoundaryKeepsACombiningMarkWithItsLetter(t *testing.T) {
 // "Enter submits": a line ending in an odd number of backslashes opens a new
 // line instead, with or without WithMultiline and whatever the WithIsComplete
 // predicate says, and the last backslash is taken out of the entry because it
-// said how to read the line rather than being part of it.
+// said how to read the line rather than being part of it. WithoutLineContinuation
+// turns the exception off; see TestWithoutLineContinuationKeepsTheBackslashes.
 func TestATrailingBackslashContinuesTheLineInEitherMode(t *testing.T) {
 	t.Parallel()
 
@@ -642,6 +644,85 @@ func TestEnterCountsTheBackslashesAtTheEndOfTheLine(t *testing.T) {
 			}
 			if got != tt.wantEntry {
 				t.Errorf("typing %q then Enter gave %q, want %q", tt.typed, got, tt.wantEntry)
+			}
+		})
+	}
+}
+
+// TestWithoutLineContinuationKeepsTheBackslashes checks both sides of
+// WithoutLineContinuation. Without it a line ending in an odd number of
+// backslashes is continued, which leaves a Windows path such as C:\ no way to be
+// submitted as typed. With it Enter counts no backslashes: a single-line prompt
+// submits, a multiline one does what its predicate says, and every backslash
+// stays in the entry.
+func TestWithoutLineContinuationKeepsTheBackslashes(t *testing.T) {
+	t.Parallel()
+
+	endsInSemicolon := WithIsComplete(func(input string) bool { return strings.HasSuffix(input, ";") })
+	always := WithIsComplete(func(string) bool { return true })
+
+	for _, tt := range []struct {
+		name   string
+		script string
+		opts   []Option
+		want   string
+	}{
+		// The default, for contrast: the path is continued and loses its backslash.
+		{name: "by default a path is continued", script: "dir C:\\\rx\r", want: "dir C:\nx"},
+		{name: "by default a multiline path is continued", script: "dir C:\\\rx\r", opts: []Option{WithMultiline()}, want: "dir C:\nx"},
+		{name: "by default the predicate is overruled", script: "dir C:\\\rx\r", opts: []Option{WithMultiline(), always}, want: "dir C:\nx"},
+
+		{name: "one", script: "a\\\r", opts: []Option{WithoutLineContinuation()}, want: `a\`},
+		{name: "two", script: "a\\\\\r", opts: []Option{WithoutLineContinuation()}, want: `a\\`},
+		{name: "three", script: "a\\\\\\\r", opts: []Option{WithoutLineContinuation()}, want: `a\\\`},
+		{name: "a drive", script: "dir C:\\\r", opts: []Option{WithoutLineContinuation()}, want: `dir C:\`},
+		{name: "a directory", script: "cd D:\\work\\\r", opts: []Option{WithoutLineContinuation()}, want: `cd D:\work\`},
+		{name: "spaces after it", script: "a\\  \r", opts: []Option{WithoutLineContinuation()}, want: `a\  `},
+		{name: "a line of one backslash", script: "\\\r", opts: []Option{WithoutLineContinuation()}, want: `\`},
+		{
+			name:   "multiline without a predicate submits",
+			script: "dir C:\\\r",
+			opts:   []Option{WithMultiline(), WithoutLineContinuation()},
+			want:   `dir C:\`,
+		},
+		{
+			name:   "multiline submits when the predicate says so",
+			script: "dir C:\\\r",
+			opts:   []Option{WithMultiline(), always, WithoutLineContinuation()},
+			want:   `dir C:\`,
+		},
+		{
+			name:   "multiline keeps editing while the predicate says no",
+			script: "dir C:\\\rD:\\\r;\r",
+			opts:   []Option{WithMultiline(), endsInSemicolon, WithoutLineContinuation()},
+			want:   "dir C:\\\nD:\\\n;",
+		},
+		{
+			name:   "the order of the options does not matter",
+			script: "a\\\r",
+			opts:   []Option{WithoutLineContinuation(), WithMultiline()},
+			want:   `a\`,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			config := options{Prefix: "$ ", ColorScheme: ThemeDefault, KeyMap: NewDefaultKeyMap()}
+			for _, o := range tt.opts {
+				o(&config)
+			}
+			p, err := newFromConfigOn(config, newMockTerminal(tt.script), io.Discard)
+			if err != nil {
+				t.Fatalf("newFromConfigOn() error = %v", err)
+			}
+			defer p.Close()
+
+			got, err := p.Run(context.Background())
+			if err != nil {
+				t.Fatalf("Run() error = %v", err)
+			}
+			if got != tt.want {
+				t.Errorf("Run() = %q, want %q", got, tt.want)
 			}
 		})
 	}

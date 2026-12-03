@@ -1,0 +1,58 @@
+name: E2E
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Cancel the superseded run of a pull request when it is pushed again. Every
+# other run (push, schedule, manual) is its own group, so none is ever canceled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  atago:
+    name: atago (pty e2e)
+
+    # The unit tests drive the prompt through a mock terminal. These specs run
+    # e2e/echo in a real one (a POSIX pty, or a ConPTY on Windows) and type into
+    # it, so raw mode and the keys a terminal really sends are part of the test.
+    # Windows is in the matrix because a backslash ends its paths.
+    strategy:
+      matrix:
+        os:
+          - "ubuntu-latest"
+          - "macos-latest"
+          - "windows-latest"
+      fail-fast: false
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "stable"
+
+      - name: Install atago
+        uses: nao1215/setup-atago@e573acee4be10bbfc6089f3319cb406918d566fa # v0.1.6
+        with:
+          version: v0.32.1
+
+      # The same two commands as `make test-e2e`, written out because the
+      # Windows runner has no make.
+      - name: Run the atago specs
+        shell: bash
+        run: |
+          go build -o "e2e/bin/prompt-echo$(go env GOEXE)" ./e2e/echo
+          export PATH="$PWD/e2e/bin:$PATH"
+          atago run --ci --parallel 1 e2e/atago

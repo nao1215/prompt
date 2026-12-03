@@ -240,6 +240,17 @@ sql> SELECT id,
 
 The prefix never appears in the returned input.
 
+### A backslash at the end of a line
+
+With or without `WithMultiline`, a line that ends in an odd number of backslashes is continued
+on a new line, and the last backslash is dropped. Where a backslash ends a
+value, as in the Windows path `C:\`, turn this off and Enter keeps every
+backslash:
+
+```go
+p, err := prompt.New(`C:\> `, prompt.WithoutLineContinuation())
+```
+
 ### Persistent raw mode (REPL loops)
 
 Each `Run` normally enters raw mode and restores it on return, and input that a

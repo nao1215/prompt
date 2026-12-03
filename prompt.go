@@ -161,6 +161,9 @@ type options struct {
 	// calls instead of re-acquiring it on every call. See WithPersistentRawMode
 	// for the rationale and caveats.
 	PersistentRawMode bool
+	// noLineContinuation stops a trailing backslash from continuing the line.
+	// See WithoutLineContinuation.
+	noLineContinuation bool
 }
 
 // Option represents a configuration option for prompt
@@ -264,9 +267,24 @@ func WithTheme(theme *ColorScheme) Option {
 // submitted, and the last of them is taken out of the entry, since it said how
 // to read the line rather than being part of it. An even number is data, so an
 // entry that ends in a backslash is written by typing two.
+// WithoutLineContinuation turns that exception off.
 func WithMultiline() Option {
 	return func(c *options) {
 		c.Multiline = true
+	}
+}
+
+// WithoutLineContinuation makes a backslash at the end of a line plain data.
+// Enter no longer counts the backslashes: it submits, or in multiline mode does
+// what the WithIsComplete predicate says, and every backslash stays in the
+// entry.
+//
+// It is for input where a backslash ends a value. On Windows that is any path
+// to a directory, so without it "dir C:\" cannot be submitted: Enter removes
+// the backslash and opens a new line, and the user has to type it twice.
+func WithoutLineContinuation() Option {
+	return func(c *options) {
+		c.noLineContinuation = true
 	}
 }
 
@@ -274,10 +292,12 @@ func WithMultiline() Option {
 // pressing Enter submits the buffer or inserts a newline. The predicate receives
 // the whole buffer and returns true when the input is a complete statement ready
 // to run; when false, Enter inserts a newline so an embedding app can buffer
-// multi-line input (for example SQL until a trailing ";"). An odd number of
-// trailing backslashes and a bracketed paste still open a line regardless of
-// the predicate, and the last backslash is taken out of the entry. When nil (default) or when multiline mode
-// is off, Enter submits whatever the predicate would have said.
+// multi-line input (for example SQL until a trailing ";"). A bracketed paste
+// still opens a line whatever the predicate says, and so does a line ending in
+// an odd number of backslashes, the last of which is taken out of the entry;
+// WithoutLineContinuation leaves the backslashes to the predicate. When nil
+// (default) or when multiline mode is off, Enter submits whatever the predicate
+// would have said.
 func WithIsComplete(isComplete func(input string) bool) Option {
 	return func(c *options) {
 		c.IsComplete = isComplete
@@ -753,7 +773,7 @@ func (p *Prompt) Run(ctx context.Context) (string, error) {
 				suggestions = nil
 				// Clear suggestions and continue editing without submitting
 			} else {
-				if p.isShiftEnter() {
+				if p.continueLine() {
 					p.insertNewline()
 					suggestions = nil
 				} else if p.config.Multiline && p.config.IsComplete != nil && !p.config.IsComplete(string(p.buffer)) {

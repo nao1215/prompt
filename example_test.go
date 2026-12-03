@@ -125,6 +125,23 @@ func ExampleWithMultiline() {
 	fmt.Println(statement)
 }
 
+func ExampleWithoutLineContinuation() {
+	// A Windows shell, where "dir C:\" ends in a backslash because it is a
+	// path. Without the option Enter would take the backslash as a request
+	// for another line.
+	p, err := prompt.New(`C:\> `, prompt.WithoutLineContinuation())
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer p.Close()
+
+	command, err := p.Run(context.Background())
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(command)
+}
+
 func ExampleWithKeyMap() {
 	keyMap := prompt.NewDefaultKeyMap()
 	// On a multiline entry the arrow keys move between its lines, so the

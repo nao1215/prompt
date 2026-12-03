@@ -2768,27 +2768,6 @@ func TestRunWithContextAdditionalCoverage(t *testing.T) {
 		}
 	})
 
-	t.Run("MultilineMode", func(t *testing.T) {
-		config := options{
-			Prefix:    "test> ",
-			Multiline: true,
-		}
-
-		// Test multiline with backslash continuation
-		input := "line1\\\nline2\r"
-		p := newForTestingWithConfig(t, config, input)
-		defer p.Close()
-
-		result, err := p.Run(context.Background())
-		if err != nil {
-			t.Fatalf("RunWithContext failed: %v", err)
-		}
-
-		if !stringContains(result, "line1") {
-			t.Errorf("Expected multiline result to contain 'line1', got %q", result)
-		}
-	})
-
 	t.Run("BackslashContinuation", func(t *testing.T) {
 		config := options{
 			Prefix:    "test> ",
@@ -3026,11 +3005,6 @@ func TestNewRealTerminalHandling(t *testing.T) {
 	if err != nil {
 		t.Logf("New function failed as expected in headless environment: %v", err)
 	}
-}
-
-// Helper function
-func stringContains(s, substr string) bool {
-	return strings.Contains(s, substr)
 }
 
 func TestNewWithOptions(t *testing.T) {

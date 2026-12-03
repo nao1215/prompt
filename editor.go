@@ -2,7 +2,6 @@ package prompt
 
 import (
 	"slices"
-	"strings"
 	"unicode"
 )
 
@@ -131,33 +130,50 @@ func isWordChar(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) || r == '_'
 }
 
-// isShiftEnter reports whether Enter opens a line rather than submitting,
-// which it does when the line ends in a backslash.
+// continueLine is what Enter does first: when the line the cursor is on ends
+// in a continuation marker, it takes the marker out and reports true, and the
+// caller opens a new line instead of submitting.
 //
 // It is how many backslashes rather than whether there is one. An odd number
-// means the last is a continuation marker: it is removed and a line opens. An
-// even number means they are all data and the line submits with every one of
-// them, which is the rule a shell uses and the only way to end an entry in a
-// backslash -- doubling it. Answering on the last character alone left no way
-// at all, and ate one of the two.
-func (p *Prompt) isShiftEnter() bool {
-	if trailingBackslashes(p.getCurrentLineText())%2 == 0 {
+// means the last is a continuation marker. An even number means they are all
+// data and the line submits with every one of them, which is the rule a shell
+// uses and the only way to end an entry in a backslash -- doubling it.
+// Answering on the last character alone left no way at all, and ate one of the
+// two. Spaces and tabs after the backslashes are looked past, because that is
+// what the terminal leaves behind when somebody types a space after the marker.
+//
+// WithoutLineContinuation turns the rule off, so a backslash is only ever data.
+//
+// The line is walked as runes rather than measured as a string. The buffer is a
+// []rune and lineStart indexes it, so adding the byte length of the line's text
+// put the position three cells further along for every multi-byte rune: the
+// slice went past the end of the buffer and the prompt panicked, or, when the
+// buffer's capacity happened to reach that far, deleted a rune that was not the
+// backslash.
+func (p *Prompt) continueLine() bool {
+	if p.config.noLineContinuation {
 		return false
 	}
-	p.removeTrailingBackslash()
-	return true
-}
+	lineStart := p.findLineStart()
+	line := p.buffer[lineStart:p.findLineEnd()]
 
-// trailingBackslashes counts the backslashes at the end of a line, looking past
-// the trailing spaces and tabs, which is what the terminal leaves behind when
-// somebody types a space after the marker.
-func trailingBackslashes(line string) int {
-	line = strings.TrimRight(line, " \t")
-	n := 0
-	for n < len(line) && line[len(line)-1-n] == '\\' {
-		n++
+	end := len(line)
+	for end > 0 && (line[end-1] == ' ' || line[end-1] == '\t') {
+		end--
 	}
-	return n
+	backslashes := 0
+	for backslashes < end && line[end-1-backslashes] == '\\' {
+		backslashes++
+	}
+	if backslashes%2 == 0 {
+		return false
+	}
+
+	backslashPos := lineStart + end - 1
+	p.buffer = append(p.buffer[:backslashPos], p.buffer[backslashPos+1:]...)
+	// The cursor takes the backslash's place, which is where the newline goes.
+	p.cursor = backslashPos
+	return true
 }
 
 // isMultiLine checks if the current buffer contains newline characters
@@ -255,35 +271,4 @@ func (p *Prompt) findCursorVertical(direction int) int {
 		return nextLineStart + column
 	}
 	return nextLineEnd
-}
-
-// getCurrentLineText returns the text of the current line where the cursor is positioned
-func (p *Prompt) getCurrentLineText() string {
-	lineStart := p.findLineStart()
-	lineEnd := p.findLineEnd()
-	return string(p.buffer[lineStart:lineEnd])
-}
-
-// removeTrailingBackslash removes the trailing backslash from the current line.
-// Its one caller, isShiftEnter, has already found an odd number of backslashes
-// at the end of the line, so there is one to remove.
-func (p *Prompt) removeTrailingBackslash() {
-	lineStart := p.findLineStart()
-	line := p.buffer[lineStart:p.findLineEnd()]
-
-	// The backslash is found by walking the runes rather than by measuring a
-	// string. The buffer is a []rune and lineStart indexes it, so adding the byte
-	// length of the line's text put the position three cells further along for
-	// every multi-byte rune: the slice went past the end of the buffer and the
-	// prompt panicked, or, when the buffer's capacity happened to reach that far,
-	// deleted a rune that was not the backslash.
-	end := len(line)
-	for line[end-1] == ' ' || line[end-1] == '\t' {
-		end--
-	}
-
-	backslashPos := lineStart + end - 1
-	p.buffer = append(p.buffer[:backslashPos], p.buffer[backslashPos+1:]...)
-	// The cursor takes the backslash's place, which is where the newline goes.
-	p.cursor = backslashPos
 }
