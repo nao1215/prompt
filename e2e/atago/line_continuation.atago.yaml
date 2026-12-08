@@ -9,7 +9,7 @@
 # Authoring rules, the same as sqly's pty specs:
 #   * Send the text and its CR in one write ("...\r"). A CR (0x0d) is the Return
 #     key a raw-mode line editor waits for; a bare "\n" is not.
-#   * Quit with EOF (send: "") once the prompt has drawn again.
+#   * Quit with EOF (send: {key: ctrl-d}) once the prompt has drawn again.
 #   * expect: is a Go regexp, so "[" and "\" are escaped there. The final
 #     stdout assert is a plain substring.
 version: "1"
@@ -32,7 +32,7 @@ scenarios:
             - send: "x\r"
             - expect: 'entry=\[dir C:\|x\]'
             - expect: "> "
-            - send: "" # EOF ends the program
+            - send: {key: ctrl-d} # EOF ends the program
       - assert:
           exit_code: 0
           stdout:
@@ -54,7 +54,7 @@ scenarios:
             - send: "cd D:\\work\\\r"
             - expect: 'entry=\[cd D:\\work\\\]'
             - expect: "> "
-            - send: "" # EOF ends the program
+            - send: {key: ctrl-d} # EOF ends the program
       - assert:
           exit_code: 0
           stdout:
@@ -77,7 +77,7 @@ scenarios:
             - send: ";\r"
             - expect: 'entry=\[dir C:\\\|;\]'
             - expect: "> "
-            - send: "" # EOF ends the program
+            - send: {key: ctrl-d} # EOF ends the program
       - assert:
           exit_code: 0
           stdout:

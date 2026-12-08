@@ -45,8 +45,6 @@ jobs:
 
       - name: Install atago
         uses: nao1215/setup-atago@e573acee4be10bbfc6089f3319cb406918d566fa # v0.1.6
-        with:
-          version: v0.32.1
 
       # The same two commands as `make test-e2e`, written out because the
       # Windows runner has no make.
