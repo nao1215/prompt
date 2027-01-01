@@ -3,13 +3,13 @@ module github.com/nao1215/prompt
 go 1.26.0
 
 require (
-	github.com/creack/pty v1.1.24
+	github.com/creack/pty v1.1.25
 	github.com/mattn/go-colorable v0.1.16
-	github.com/mattn/go-runewidth v0.0.31
+	github.com/mattn/go-runewidth v0.0.34
 	github.com/mattn/go-tty v0.0.8
 	github.com/stretchr/testify v1.12.1
-	golang.org/x/sys v0.50.0
-	golang.org/x/term v0.48.0
+	golang.org/x/sys v0.51.0
+	golang.org/x/term v0.49.0
 	pgregory.net/rapid v1.3.0
 )
 
